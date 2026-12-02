@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b14">
+  <title>JARVIS — Personal Assistant</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b14;
+      --panel: rgba(15, 23, 39, .82);
+      --line: rgba(95, 173, 255, .18);
+      --blue: #39a9ff;
+      --cyan: #66e4ff;
+      --muted: #91a2ba;
+      --text: #eaf5ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(19, 95, 171, .2), transparent 42%),
+        radial-gradient(ellipse at 100% 80%, rgba(16, 63, 117, .13), transparent 38%),
+        var(--bg);
+    }
+
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+
+    .app {
+      width: min(100% - 32px, 920px);
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 1px solid rgba(102, 228, 255, .55);
+      border-radius: 50%;
+      color: var(--cyan);
+      box-shadow: 0 0 22px rgba(57, 169, 255, .2), inset 0 0 15px rgba(57, 169, 255, .13);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .08em;
+    }
+
+    .brand h1 { margin: 0; font-size: 17px; letter-spacing: .2em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 11px; letter-spacing: .12em; }
+
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    .clock { text-align: right; }
+    .clock strong { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .clock span { color: var(--muted); font-size: 11px; }
+    .language {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+      background: #0c1422;
+      color: var(--text);
+      outline: none;
+    }
+
+    main { flex: 1; display: flex; flex-direction: column; }
+    .hero { text-align: center; padding: 32px 0 20px; }
+    .eyebrow {
+      color: var(--cyan);
+      font-size: 11px;
+      letter-spacing: .24em;
+      text-transform: uppercase;
+    }
+    .hero h2 { margin: 10px 0 5px; font-size: clamp(24px, 5vw, 36px); }
+    .hero p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    .voice-area {
+      min-height: 220px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .mic-button {
+      width: 132px;
+      height: 132px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(102, 228, 255, .65);
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 42%, #153b61, #0b182a 70%);
+      color: var(--cyan);
+      cursor: pointer;
+      box-shadow: 0 0 30px rgba(57, 169, 255, .18), inset 0 0 24px rgba(57, 169, 255, .14);
+      transition: transform .2s, box-shadow .2s;
+      position: relative;
+    }
+
+    .mic-button:hover { transform: scale(1.04); box-shadow: 0 0 42px rgba(57, 169, 255, .32); }
+    .mic-button:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+    }
+    .mic-button svg { width: 38px; height: 38px; }
+    .mic-button.listening::before,
+    .mic-button.listening::after {
+      content: "";
+      position: absolute;
+      inset: -11px;
+      border: 1px solid rgba(102, 228, 255, .55);
+      border-radius: 50%;
+      animation: pulse 1.8s ease-out infinite;
+    }
+    .mic-button.listening::after { animation-delay: .9s; }
+    .mic-button.listening { background: radial-gradient(circle, #164f75, #0b182a 72%); }
+    @keyframes pulse {
+      0% { transform: scale(.86); opacity: .8; }
+      100% { transform: scale(1.28); opacity: 0; }
+    }
+
+    .voice-caption { position: absolute; bottom: 10px; color: var(--muted); font-size: 12px; }
+    .voice-caption.active { color: var(--cyan); }
+
+    .chat {
+      flex: 1;
+      min-height: 210px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, .18);
+      scroll-behavior: smooth;
+    }
+
+    .message { display: flex; margin: 0 0 14px; }
+    .message.user { justify-content: flex-end; }
+    .bubble {
+      max-width: min(80%, 620px);
+      padding: 11px 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px 14px 14px 4px;
+      background: rgba(22, 38, 59, .84);
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+      font-size: 14px;
+    }
+    .user .bubble {
+      border-color: rgba(57, 169, 255, .3);
+      border-radius: 14px 14px 4px 14px;
+      background: rgba(20, 77, 125, .42);
+    }
+    .bubble a { color: var(--cyan); }
+    .bubble time { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; }
+
+    .composer {
+      display: flex;
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+    .composer input {
+      min-width: 0;
+      flex: 1;
+      padding: 14px 16px;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #0c1422;
+      outline: none;
+    }
+    .composer input::placeholder { color: #70829b; }
+    .send-button, .clear-button {
+      border: 1px solid rgba(57, 169, 255, .4);
+      border-radius: 13px;
+      padding: 0 18px;
+      background: #123457;
+      cursor: pointer;
+    }
+    .send-button:hover { background: #174875; }
+    .clear-button { padding: 0 13px; color: var(--muted); background: transparent; }
+    .clear-button:hover { color: var(--text); }
+
+    footer {
+      padding: 0 0 18px;
+      text-align: center;
+      color: #71839b;
+      font-size: 11px;
+    }
+
+    @media (max-width: 560px) {
+      .app { width: min(100% - 22px, 920px); }
+      header { padding: 16px 0; }
+      .brand-mark { width: 36px; height: 36px; }
+      .brand h1 { font-size: 14px; }
+      .brand p { font-size: 9px; }
+      .header-right { gap: 9px; }
+      .clock span { display: none; }
+      .language { max-width: 105px; padding: 8px 6px; font-size: 12px; }
+      .hero { padding-top: 26px; }
+      .voice-area { min-height: 205px; }
+      .mic-button { width: 116px; height: 116px; }
+      .chat { max-height: 38vh; min-height: 190px; padding: 12px; }
+      .composer { gap: 7px; }
+      .send-button { padding: 0 13px; }
+      .clear-button { padding: 0 9px; font-size: 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">J</div>
+        <div>
+          <h1>J.A.R.V.I.S.</h1>
+          <p>PERSONAL ASSISTANT</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="clock" aria-live="off">
+          <strong id="clockTime">--:--:--</strong>
+          <span id="clockDate">Loading date…</span>
+        </div>
+        <label>
+          <span class="sr-only" style="position:absolute;left:-9999px">Assistant language</span>
+          <select class="language" id="language" aria-label="Assistant language">
+            <option value="en-US">English</option>
+            <option value="hi-IN">हिन्दी</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="eyebrow">Voice interface online</div>
+        <h2 id="greeting">Hello, I’m JARVIS.</h2>
+        <p id="subtitle">Your personal assistant is ready.</p>
+      </section>
+
+      <section class="voice-area" aria-label="Voice controls">
+        <button class="mic-button" id="micButton" type="button" aria-label="Start voice listening">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="9" y="2.5" width="6" height="12" rx="3" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"
+              stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div class="voice-caption" id="voiceCaption" aria-live="polite">Tap the microphone to speak</div>
+      </section>
+
+      <section class="chat" id="chat" aria-label="Conversation" aria-live="polite"></section>
+
+      <form class="composer" id="composer">
+        <input id="messageInput" type="text" autocomplete="off"
+          placeholder="Type a message or ask me something…" aria-label="Message JARVIS">
+        <button class="send-button" type="submit">Send</button>
+        <button class="clear-button" id="clearButton" type="button" title="Clear conversation">Clear</button>
+      </form>
+    </main>
+
+    <footer>Speech features depend on browser support. Your messages stay in this page.</footer>
+  </div>
+
+  <script>
+    (() => {
+      const languageSelect = document.getElementById("language");
+      const micButton = document.getElementById("micButton");
+      const voiceCaption = document.getElementById("voiceCaption");
+      const chat = document.getElementById("chat");
+      const input = document.getElementById("messageInput");
+      const composer = document.getElementById("composer");
+      const clearButton = document.getElementById("clearButton");
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      let recognition = null;
+      let listening = false;
+      let voices = [];
+
+      function isHindi() {
+        return languageSelect.value.startsWith("hi");
+      }
+
+      function updateClock() {
+        const now = new Date();
+        document.getElementById("clockTime").textContent =
+          now.toLocaleTimeString(isHindi() ? "hi-IN" : "en-US");
+        document.getElementById("clockDate").textContent =
+          now.toLocaleDateString(isHindi() ? "hi-IN" : "en-US", {
+            weekday: "short", year: "numeric", month: "short", day: "numeric"
+          });
+      }
+
+      function addMessage(text, sender) {
+        const row = document.createElement("div");
+        row.className = "message " + sender;
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+
+        // Convert URLs into safe clickable links while keeping other text escaped.
+        const urlPattern = /(https?:\/\/[^\s]+)/g;
+        let lastIndex = 0;
+        for (const match of text.matchAll(urlPattern)) {
+          bubble.append(document.createTextNode(text.slice(lastIndex, match.index)));
+          const link = document.createElement("a");
+          link.href = match[0];
+          link.textContent = match[0];
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          bubble.append(link);
+          lastIndex = match.index + match[0].length;
+        }
+        bubble.append(document.createTextNode(text.slice(lastIndex)));
+
+        const time = document.createElement("time");
+        time.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        bubble.append(time);
+        row.append(bubble);
+        chat.append(row);
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      function speak(text) {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = isHindi() ? "hi-IN" : "en-US";
+
+        // A female-sounding voice is best-effort: voice availability is browser/device-specific.
+        const langPrefix = isHindi() ? "hi" : "en";
+        const matching = voices.filter(v => v.lang.toLowerCase().startsWith(langPrefix));
+        const preferred = matching.find(v => /female|woman|zira|samantha|susan|heera|kalpana/i.test(v.name));
+        if (preferred || matching[0]) utterance.voice = preferred || matching[0];
+        utterance.rate = 1;
+        utterance.pitch = 1.08;
+        window.speechSynthesis.speak(utterance);
+      }
+
+      function replyTo(rawText) {
+        const text = rawText.trim();
+        const lower = text.toLowerCase();
+        const hindi = isHindi();
+
+        const say = (en, hi) => hindi ? hi : en;
+        const searchLink = (query) =>
+          (hindi ? "यहाँ आपकी खोज है: " : "Here is your search: ") +
+          "https://www.google.com/search?q=" + encodeURIComponent(query);
+
+        if (/^(hi|hello|hey|good morning|good evening|namaste)\b/.test(lower) ||
+            /नमस्ते|नमस्कार|हैलो|हाय/.test(text)) {
+          return say("Hello! How can I help you?", "नमस्ते! मैं आपकी कैसे मदद कर सकती हूँ?");
+        }
+
+        if (/^(how are you|how r u)\??$/.test(lower) || /कैसी हो|कैसे हो/.test(text)) {
+          return say("I'm working well. What would you like to do?",
+                     "मैं अच्छी तरह काम कर रही हूँ। आप क्या करना चाहेंगे?");
+        }
+
+        if (/\b(time|what time)\b/.test(lower) || /समय|कितने बजे/.test(text)) {
+          return say("The time is " + new Date().toLocaleTimeString("en-US") + ".",
+                     "अभी समय है " + new Date().toLocaleTimeString("hi-IN") + "।");
+        }
+
+        if (/\b(date|today|day)\b/.test(lower) || /दिनांक|तारीख|आज कौन सा दिन/.test(text)) {
+          return say("Today is " + new Date().toLocaleDateString("en-US", { dateStyle: "full" }) + ".",
+                     "आज " + new Date().toLocaleDateString("hi-IN", { dateStyle: "full" }) + " है।");
+        }
+
+        if (/your name|who are you|तुम कौन|आप कौन|नाम क्या/.test(lower) || /तुम कौन|आप कौन|नाम क्या/.test(text)) {
+          return say("I'm JARVIS, your personal browser assistant.",
+                     "मैं JARVIS हूँ, आपकी व्यक्तिगत सहायक।");
+        }
+
+        if (/help|what can you do|मदद|क्या कर सकते/.test(lower) || /मदद|क्या कर सकते/.test(text)) {
+          return say(
+            "Try: hello, how are you, time, date, calculate 25*4, open YouTube, open Google, or search space facts.",
+            "आप पूछ सकते हैं: नमस्ते, समय, तारीख, calculate 25*4, YouTube खोलो, Google खोलो, या खोजो अंतरिक्ष के तथ्य।"
+          );
+        }
+
+        const calcMatch = text.match(/^(?:calculate|calc|गणना करो|जोड़ो)\s+([0-9+\-*/().%\s]+)$/i);
+        if (calcMatch) {
+          const expression = calcMatch[1].trim();
+          if (!/^[0-9+\-*/().%\s]+$/.test(expression)) {
+            return say("I can only calculate basic arithmetic expressions.",
+                       "मैं केवल सामान्य गणित की गणना कर सकती हूँ।");
+          }
+          try {
+            const result = Function('"use strict"; return (' + expression + ')')();
+            if (!Number.isFinite(result)) throw new Error("Invalid result");
+            return say("The answer is " + result + ".", "जवाब है " + result + "।");
+          } catch {
+            return say("I couldn't calculate that. Check the expression.",
+                       "मैं इसकी गणना नहीं कर पाई। कृपया गणित का सवाल जाँचें।");
+          }
+        }
+
+        if (/^(open|खोलो|खोलें)\s+(youtube|यूट्यूब)$/i.test(text)) {
+          return "https://www.youtube.com";
+        }
+        if (/^(open|खोलो|खोलें)\s+(google|गूगल)$/i.test(text)) {
+          return "https://www.google.com";
+        }
+        if (/^(open|खोलो|खोलें)\s+(wikipedia|विकिपीडिया)$/i.test(text)) {
+          return "https://www.wikipedia.org";
+        }
+
+        const searchMatch = text.match(/^(?:search|google|खोजो|खोजें|खोज)\s+(.+)/i);
+        if (searchMatch) return searchLink(searchMatch[1]);
+
+        if (/weather|मौसम/.test(lower) || /मौसम/.test(text)) {
+          return say("I don't have live weather data yet. " + "https://www.google.com/search?q=weather",
+                     "मेरे पास अभी लाइव मौसम डेटा नहीं है। " + "https://www.google.com/search?q=weather");
+        }
+
+        if (/elon musk/.test(lower)) {
+          return say("Elon Musk is a businessperson known for working in electric vehicles and space technology. For current information, search the web.",
+                     "एलन मस्क एक व्यवसायी हैं, जो इलेक्ट्रिक वाहन और अंतरिक्ष तकनीक के क्षेत्र में काम के लिए जाने जाते हैं। नई जानकारी के लिए वेब पर खोजें।");
+        }
+
+        if (/artificial intelligence|\bai\b|कृत्रिम बुद्धिमत्ता|एआई/.test(lower) || /कृत्रिम बुद्धिमत्ता|एआई/.test(text)) {
+          return say("Artificial intelligence (AI) is technology that helps computers perform tasks that usually need human intelligence, such as understanding language or recognizing images.",
+                     "कृत्रिम बुद्धिमत्ता (AI) ऐसी तकनीक है जिससे कंप्यूटर भाषा समझने और तस्वीर पहचानने जैसे काम कर सकते हैं।");
+        }
+
+        if (/science|विज्ञान/.test(lower) || /विज्ञान/.test(text)) {
+          return say("Science is the systematic study of the natural world through observation and experiments.",
+                     "विज्ञान प्रकृति और हमारे आसपास की दुनिया को निरीक्षण और प्रयोगों से समझने का व्यवस्थित तरीका है।");
+        }
+
+        if (/thank you|thanks|धन्यवाद|शुक्रिया/.test(lower) || /धन्यवाद|शुक्रिया/.test(text)) {
+          return say("You're welcome!", "आपका स्वागत है!");
+        }
+
+        return say(
+          "I don't have a full AI brain connected yet, so I can't answer every question. Try 'help' or 'search' followed by your topic.",
+          "अभी मेरा पूरा AI Brain जुड़ा नहीं है, इसलिए मैं हर सवाल का जवाब नहीं दे सकती। 'मदद' या 'खोजो' के बाद अपना विषय लिखकर देखें।"
+        );
+      }
+
+      function hindiVoiceText() { return isHindi() ? " लिंक चैट में दिया है।" : " Link shown in the chat."; }
+
+      function handleMessage(text, sender) {
+        const cleaned = text.trim();
+        if (!cleaned) return;
+        addMessage(cleaned, sender);
+        const answer = replyTo(cleaned);
+        addMessage(answer, "assistant");
+        speak(answer.replace(/https?:\/\/\S+/g, hindiVoiceText()));
+      }
+
+      function setListening(value, caption) {
+        listening = value;
+        micButton.classList.toggle("listening", value);
+        micButton.setAttribute("aria-label", value ? "Stop voice listening" : "Start voice listening");
+        voiceCaption.classList.toggle("active", value);
+        voiceCaption.textContent = caption;
+      }
+
+      if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.onstart = () => setListening(true, isHindi() ? "सुन रही हूँ…" : "Listening…");
+        recognition.onresult = event => {
+          const transcript = event.results[0][0].transcript;
+          setListening(false, isHindi() ? "आपने कहा: " + transcript : "You said: " + transcript);
+          handleMessage(transcript, "user");
+        };
+        recognition.onerror = event => {
+          const message = event.error === "not-allowed"
+            ? (isHindi() ? "माइक्रोफ़ोन की अनुमति दें।" : "Please allow microphone access.")
+            : (isHindi() ? "आवाज़ पहचान नहीं हो सकी। फिर कोशिश करें।" : "Could not recognize speech. Please try again.");
+          setListening(false, message);
+        };
+        recognition.onend = () => {
+          if (listening) setListening(false, isHindi() ? "फिर से बोलने के लिए टैप करें" : "Tap to speak again");
+        };
+      } else {
+        setListening(false, "Voice recognition isn’t supported in this browser. You can still type.");
+      }
+
+      micButton.addEventListener("click", () => {
+        if (!recognition) {
+          voiceCaption.textContent = "Voice recognition isn’t supported here. Try Chrome, or type a message.";
+          return;
+        }
+        if (listening) {
+          recognition.stop();
+          setListening(false, isHindi() ? "सुनना बंद किया" : "Listening stopped");
+          return;
+        }
+        try {
+          recognition.lang = languageSelect.value;
+          recognition.start();
+        } catch {
+          setListening(false, isHindi() ? "माइक्रोफ़ोन शुरू नहीं हो सका।" : "Could not start microphone.");
+        }
+      });
+
+      composer.addEventListener("submit", event => {
+        event.preventDefault();
+        handleMessage(input.value, "user");
+        input.value = "";
+        input.focus();
+      });
+
+      clearButton.addEventListener("click", () => {
+        chat.replaceChildren();
+        addMessage(
+          isHindi() ? "बातचीत साफ़ कर दी गई। मैं आपकी कैसे मदद कर सकती हूँ?" : "Conversation cleared. How can I help?",
+          "assistant"
+        );
+      });
+
+      languageSelect.addEventListener("change", () => {
+        updateClock();
+        document.getElementById("greeting").textContent =
+          isHindi() ? "नमस्ते, मैं JARVIS हूँ।" : "Hello, I’m JARVIS.";
+        document.getElementById("subtitle").textContent =
+          isHindi() ? "आपका व्यक्तिगत सहायक तैयार है।" : "Your personal assistant is ready.";
+        voiceCaption.textContent = recognition
+          ? (isHindi() ? "बोलने के लिए माइक्रोफ़ोन टैप करें" : "Tap the microphone to speak")
+          : "Voice recognition isn’t supported in this browser. You can still type.";
+      });
+
+      function loadVoices() {
+        voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      }
+      loadVoices();
+      if ("speechSynthesis" in window) window.speechSynthesis.onvoiceschanged = loadVoices;
+
+      updateClock();
+      setInterval(updateClock, 1000);
+      addMessage("Hi! I’m JARVIS. Ask me for the time, date, help, or say “search …”.", "assistant");
+    })();
+  </script>
+</body>
+</html>
