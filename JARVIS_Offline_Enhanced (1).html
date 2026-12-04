@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070b18">
+<title>JARVIS — Personal Assistant</title>
+<style>
+:root{color-scheme:dark;--bg:#070b18;--panel:#0e162a;--blue:#45c8ff;--muted:#91a5c5;--line:rgba(99,180,255,.18)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#eaf5ff;background:radial-gradient(ellipse at 50% 30%,rgba(12,73,125,.22),transparent 55%),var(--bg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit}.app{width:min(760px,100%);min-height:100vh;margin:auto;padding:22px 18px 28px;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:11px}.brand-mark{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--blue);border-radius:50%;color:var(--blue);box-shadow:0 0 18px rgba(69,200,255,.2);font-size:13px;font-weight:800;letter-spacing:1px}
+h1{margin:0;font-size:19px;letter-spacing:3px}.subtitle{color:var(--muted);font-size:12px}
+select,input{color:#eaf5ff;background:#0a1223;border:1px solid var(--line);border-radius:12px;outline:none}select{padding:9px;max-width:150px}
+.clock{padding:20px 0 10px;text-align:center;color:var(--muted);font-size:14px}.clock strong{display:block;color:#f0f8ff;font-size:29px;font-weight:500;letter-spacing:2px}
+.orb-area{display:grid;place-items:center;padding:20px 0 22px}.mic-button{width:132px;height:132px;display:grid;place-items:center;border:1px solid rgba(69,200,255,.85);border-radius:50%;color:white;cursor:pointer;background:radial-gradient(circle at 35% 30%,#247fb0,#10203b 68%);box-shadow:0 0 0 10px rgba(69,200,255,.06),0 0 38px rgba(40,174,255,.32),inset 0 0 24px rgba(69,200,255,.2);transition:transform .2s,box-shadow .2s}
+.mic-button:active{transform:scale(.96)}.mic-button span{font-size:42px}.mic-button.listening{animation:pulse 1.25s infinite;background:radial-gradient(circle at 35% 30%,#38b9ec,#153451 72%)}
+@keyframes pulse{50%{box-shadow:0 0 0 20px rgba(69,200,255,.04),0 0 55px rgba(40,174,255,.6)}}
+.status{min-height:24px;color:var(--blue);text-align:center;font-size:14px}.chat{flex:1;min-height:220px;margin-top:12px;padding:15px;overflow-y:auto;border:1px solid var(--line);border-radius:18px;background:rgba(14,22,42,.78)}
+.message{margin:0 0 14px;display:flex}.message.user{justify-content:flex-end}.bubble{max-width:88%;padding:10px 13px;border:1px solid var(--line);border-radius:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.assistant .bubble{background:#111f37}.user .bubble{background:#103451;border-color:rgba(69,200,255,.25)}.bubble small{display:block;margin-bottom:3px;color:var(--muted);font-size:11px}
+.chat-form{display:flex;gap:9px;padding-top:12px}.chat-form input{flex:1;min-width:0;padding:12px 14px}.send{padding:0 17px;color:#04111c;background:var(--blue);border:0;border-radius:12px;font-weight:700;cursor:pointer}
+.tools{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:11px;color:var(--muted);font-size:12px}.toggle{display:inline-flex;align-items:center;gap:7px;cursor:pointer}.toggle input{accent-color:var(--blue)}
+.clear{padding:5px 8px;color:var(--muted);border:1px solid var(--line);border-radius:9px;background:transparent;cursor:pointer}
+@media(max-width:420px){.app{padding:16px 13px 22px}h1{font-size:17px}.mic-button{width:118px;height:118px}.tools{align-items:flex-start}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><div class="brand"><div class="brand-mark">J</div><div><h1>JARVIS</h1><div class="subtitle">PERSONAL ASSISTANT</div></div></div>
+<select id="language" aria-label="Assistant language"><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option></select></header>
+<div class="clock"><strong id="time">--:--:--</strong><span id="date"></span></div>
+<section class="orb-area"><button class="mic-button" id="mic" aria-label="Start voice input"><span>🎙</span></button></section>
+<div class="status" id="status" aria-live="polite">Tap the microphone to speak</div>
+<section class="chat" id="chat" aria-live="polite" aria-label="Conversation"></section>
+<form class="chat-form" id="chatForm"><input id="textInput" autocomplete="off" placeholder="Type a message or command…" aria-label="Message"><button class="send" type="submit">Send</button></form>
+<div class="tools"><label class="toggle"><input id="speakToggle" type="checkbox" checked> Speak replies</label><button class="clear" id="clearChat" type="button">Clear chat</button></div>
+</main>
+<script>
+const chat=document.getElementById("chat"),statusEl=document.getElementById("status"),micButton=document.getElementById("mic"),languageSelect=document.getElementById("language"),textInput=document.getElementById("textInput"),speakToggle=document.getElementById("speakToggle");
+function updateClock(){const n=new Date();document.getElementById("time").textContent=n.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});document.getElementById("date").textContent=n.toLocaleDateString(languageSelect.value,{weekday:"long",year:"numeric",month:"long",day:"numeric"});}
+updateClock();setInterval(updateClock,1000);languageSelect.addEventListener("change",updateClock);
+function addMessage(text,who){const row=document.createElement("div");row.className="message "+who;const bubble=document.createElement("div");bubble.className="bubble";const label=document.createElement("small");label.textContent=who==="user"?"YOU":"JARVIS";bubble.append(label,document.createTextNode(text));row.appendChild(bubble);chat.appendChild(row);chat.scrollTop=chat.scrollHeight;}
+function speak(text,lang){if(!speakToggle.checked||!("speechSynthesis"in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=lang||languageSelect.value;u.rate=.96;u.pitch=1.12;const voices=window.speechSynthesis.getVoices();const prefix=u.lang.toLowerCase().split("-")[0];const match=voices.filter(v=>v.lang.toLowerCase().startsWith(prefix));const preferred=match.find(v=>/female|woman|zira|samantha|google हिन्दी|heera|veena|kalpana/i.test(v.name));if(preferred)u.voice=preferred;window.speechSynthesis.speak(u);}
+
+// Safe basic calculator: supports numbers, +, -, *, /, brackets and decimals.
+function calculate(expression){
+ const s=expression.replace(/×/g,"*").replace(/÷/g,"/").replace(/\s/g,"");
+ if(!s||!/^[0-9+\-*/().]+$/.test(s))return null;
+ let i=0;
+ function expr(){let v=term();while(s[i]==="+"||s[i]==="-"){const op=s[i++],r=term();v=op==="+"?v+r:v-r;}return v;}
+ function term(){let v=factor();while(s[i]==="*"||s[i]==="/"){const op=s[i++],r=factor();if(op==="/"&&r===0)throw Error("zero");v=op==="*"?v*r:v/r;}return v;}
+ function factor(){if(s[i]==="+"){i++;return factor();}if(s[i]==="-"){i++;return-factor();}if(s[i]==="("){i++;const v=expr();if(s[i++]!==")")throw Error("bracket");return v;}const start=i;while(/[0-9.]/.test(s[i]||"")&&i<s.length)i++;if(start===i)throw Error("number");const n=Number(s.slice(start,i));if(!Number.isFinite(n))throw Error("number");return n;}
+ try{const result=expr();if(i!==s.length||!Number.isFinite(result))return null;return Number(result.toFixed(8));}catch{return null;}
+}
+function answerFor(raw){
+ const text=raw.trim(),lower=text.toLowerCase(),hindi=languageSelect.value==="hi-IN";
+ const say=(en,hi)=>({text:hindi?hi:en,lang:languageSelect.value});
+ if(/^(hi|hello|hey|नमस्ते|हेलो)\b?/i.test(lower))return say("Hello! How can I help you?","नमस्ते! मैं आपकी कैसे मदद कर सकती हूँ?");
+ if(/how are you|कैसी हो|कैसे हो/i.test(lower))return say("I'm working well! What would you like to do?","मैं ठीक काम कर रही हूँ! आप क्या करना चाहेंगे?");
+ if(/your name|who are you|तुम्हारा नाम|आपका नाम/i.test(lower))return say("I am JARVIS, your personal assistant.","मेरा नाम JARVIS है। मैं आपकी सहायक हूँ।");
+ if(/time|समय|कितने बजे/i.test(lower)){const t=new Date().toLocaleTimeString(hindi?"hi-IN":"en-IN",{hour:"numeric",minute:"2-digit"});return say("The time is "+t+".","अभी "+t+" बजे हैं।");}
+ if(/date|आज कौन|तारीख|दिनांक/i.test(lower)){const d=new Date().toLocaleDateString(hindi?"hi-IN":"en-IN",{dateStyle:"full"});return say("Today is "+d+".","आज "+d+" है।");}
+ if(/help|मदद|क्या कर सकते/i.test(lower))return say("Try: calculate 25*4, time, date, open YouTube, open Google, or search for space facts.","ये कमांड आज़माएँ: 25 गुणा 4 का हिसाब, समय, तारीख, YouTube खोलो, Google खोलो, या खोजो अंतरिक्ष के बारे में।");
+ const calcMatch=text.match(/^(?:calculate|calc|गणना करो|हिसाब करो|solve)\s+(.+)$/i);
+ const hindiMath=text.match(/^(.+?)\s*(?:का जवाब|कितना होगा|जोड़ो|गुणा करो)\s*\??$/i);
+ const candidate=calcMatch?calcMatch[1]:(hindiMath?hindiMath[1]:null);
+ if(candidate){const value=calculate(candidate);if(value!==null)return say("The answer is "+value+".","जवाब है "+value+"।");return say("I couldn't calculate that. Use numbers and +, -, *, / or brackets.","मैं इसका हिसाब नहीं कर पाई। नंबर और +, -, *, / या brackets इस्तेमाल करें।");}
+ if(/open youtube|यूट्यूब खोल/i.test(lower)){window.open("https://www.youtube.com","_blank","noopener");return say("Opening YouTube.","YouTube खोल रही हूँ।");}
+ if(/open google|गूगल खोल/i.test(lower)){window.open("https://www.google.com","_blank","noopener");return say("Opening Google.","Google खोल रही हूँ।");}
+ if(/open wikipedia|विकिपीडिया खोल/i.test(lower)){window.open("https://www.wikipedia.org","_blank","noopener");return say("Opening Wikipedia.","Wikipedia खोल रही हूँ।");}
+ const search=text.match(/^(?:search for|search|खोजो|ढूंढो|सर्च करो)\s+(.+)/i);
+ if(search){const q=search[1].trim();window.open("https://www.google.com/search?q="+encodeURIComponent(q),"_blank","noopener");return say("Searching the web for "+q+".",q+" के लिए वेब पर खोज रही हूँ।");}
+ if(/weather|मौसम/i.test(lower)){window.open("https://www.google.com/search?q="+encodeURIComponent(text+" weather"),"_blank","noopener");return say("I opened a web search for the weather.","मौसम की जानकारी के लिए वेब खोज खोल दी है।");}
+ if(/thank|धन्यवाद|शुक्रिया/i.test(lower))return say("You're welcome!","आपका स्वागत है!");
+ return say("I don't have a full AI brain connected yet. Try 'help', 'calculate 25*4', or 'search for' followed by a topic.","अभी मेरा पूरा AI Brain जुड़ा नहीं है। 'help', 'गणना करो 25*4', या 'खोजो' के बाद कोई विषय लिखकर देखें।");
+}
+function handleMessage(text){const clean=text.trim();if(!clean)return;addMessage(clean,"user");const a=answerFor(clean);addMessage(a.text,"assistant");speak(a.text,a.lang);}
+document.getElementById("chatForm").addEventListener("submit",e=>{e.preventDefault();handleMessage(textInput.value);textInput.value="";textInput.focus();});
+document.getElementById("clearChat").addEventListener("click",()=>{chat.replaceChildren();window.speechSynthesis?.cancel();statusEl.textContent="Chat cleared";});
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null,listening=false;
+if(SpeechRecognition){recognition=new SpeechRecognition();recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onstart=()=>{listening=true;micButton.classList.add("listening");statusEl.textContent=languageSelect.value==="hi-IN"?"सुन रही हूँ…":"Listening…";};recognition.onresult=e=>{const transcript=e.results[0][0].transcript;textInput.value=transcript;handleMessage(transcript);textInput.value="";statusEl.textContent=languageSelect.value==="hi-IN"?"पूरा हुआ":"Done";};recognition.onerror=e=>{statusEl.textContent=e.error==="not-allowed"?"Microphone permission was denied":e.error==="network"?"Speech recognition needs an internet connection":"Could not recognize speech";};recognition.onend=()=>{listening=false;micButton.classList.remove("listening");if(statusEl.textContent==="Listening…")statusEl.textContent="Tap the microphone to speak";};}
+else{statusEl.textContent="Voice recognition is not supported here. You can still type.";micButton.disabled=true;micButton.style.opacity=".5";}
+micButton.addEventListener("click",()=>{if(!recognition)return;if(listening){recognition.stop();return;}recognition.lang=languageSelect.value;try{recognition.start();}catch{statusEl.textContent="Please wait a moment, then try again";}});
+addMessage("Hello! I'm JARVIS. Try 'help' or 'calculate 25*4'.","assistant");
+</script>
+</body>
+</html>
