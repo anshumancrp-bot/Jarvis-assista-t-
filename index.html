@@ -47,7 +47,7 @@ function speak(text,lang){if(!speakToggle.checked||!("speechSynthesis"in window)
 // Safe basic calculator: supports numbers, +, -, *, /, brackets and decimals.
 function calculate(expression){
  const s=expression.replace(/×/g,"*").replace(/÷/g,"/").replace(/\s/g,"");
- if(!s||!/^[0-9+\-*/().]+$/.test(s))return null;
+ if(!s||s.split("").some(c=>!"0123456789+-*/().".includes(c)))return null;
  let i=0;
  function expr(){let v=term();while(s[i]==="+"||s[i]==="-"){const op=s[i++],r=term();v=op==="+"?v+r:v-r;}return v;}
  function term(){let v=factor();while(s[i]==="*"||s[i]==="/"){const op=s[i++],r=factor();if(op==="/"&&r===0)throw Error("zero");v=op==="*"?v*r:v/r;}return v;}
